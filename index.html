@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mente">
+<meta name="theme-color" content="#f7f4ef">
+<title>Mente — Diario Cognitivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --bg: #f7f4ef;
+  --surface: #ffffff;
+  --surface2: #f0ece4;
+  --surface3: #e8e3d9;
+  --text: #1c1a17;
+  --text2: #6b6760;
+  --text3: #a8a49c;
+  --border: rgba(28,26,23,0.10);
+  --border2: rgba(28,26,23,0.20);
+  --green: #2a5c3f;
+  --green-l: #e6f0ea;
+  --green-t: #1b3d29;
+  --amber: #7a4e1a;
+  --amber-l: #f5ede0;
+  --red: #8b2d2d;
+  --red-l: #f5e6e6;
+  --blue: #1e3f6b;
+  --blue-l: #e6eef7;
+  --purple: #4a2d7a;
+  --purple-l: #ede6f7;
+  --r: 14px;
+  --rsm: 8px;
+  --nav-h: 64px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html, body { height: 100%; overflow: hidden; }
+
+body {
+  font-family: 'DM Sans', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* ── LAYOUT ── */
+.app { display: flex; flex-direction: column; height: 100dvh; }
+
+.screen { display: none; flex: 1; overflow-y: auto; padding: 16px 16px calc(var(--nav-h) + var(--safe-bottom) + 16px); -webkit-overflow-scrolling: touch; }
+.screen.active { display: block; }
+
+/* ── TOP BAR ── */
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 16px 12px;
+  padding-top: max(16px, env(safe-area-inset-top));
+}
+.topbar-title { font-family: 'DM Serif Display', Georgia, serif; font-size: 22px; color: var(--text); }
+.topbar-sub { font-size: 13px; color: var(--text3); margin-top: 1px; }
+
+/* ── BOTTOM NAV ── */
+.nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: calc(var(--nav-h) + var(--safe-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex;
+  padding-bottom: var(--safe-bottom);
+  z-index: 100;
+}
+.nav-btn {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; border: none; background: none; cursor: pointer;
+  color: var(--text3); font-size: 10px; font-family: inherit; padding: 8px 0;
+  transition: color 0.15s;
+}
+.nav-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.nav-btn.active { color: var(--green); }
+.nav-btn.active svg { stroke-width: 2.2; }
+
+/* ── CARDS ── */
+.card {
+  background: var(--surface);
+  border-radius: var(--r);
+  padding: 18px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+}
+.card-title { font-family: 'DM Serif Display', Georgia, serif; font-size: 17px; margin-bottom: 14px; }
+
+/* ── FORM ELEMENTS ── */
+.field { margin-bottom: 16px; }
+.field:last-child { margin-bottom: 0; }
+
+label.lbl {
+  display: block; font-size: 12px; font-weight: 500; color: var(--text2);
+  text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 7px;
+}
+
+textarea, select {
+  width: 100%; font-family: inherit; font-size: 15px; color: var(--text);
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: var(--rsm); padding: 12px; outline: none;
+  transition: border-color 0.15s, background 0.15s;
+  -webkit-appearance: none; appearance: none;
+}
+textarea { resize: none; min-height: 88px; line-height: 1.5; }
+textarea:focus, select:focus { border-color: var(--green); background: var(--surface); }
+select { height: 46px; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b6760' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; }
+
+/* ── TAGS ── */
+.tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.tag {
+  padding: 7px 13px; border-radius: 20px; font-size: 13px; font-weight: 400;
+  cursor: pointer; border: 1.5px solid transparent; transition: all 0.12s;
+  background: var(--surface2); color: var(--text2); user-select: none;
+}
+.tag.sel-green { background: var(--green-l); color: var(--green-t); border-color: var(--green); font-weight: 500; }
+.tag.sel-amber { background: var(--amber-l); color: var(--amber); border-color: var(--amber); font-weight: 500; }
+.tag.sel-red { background: var(--red-l); color: var(--red); border-color: var(--red); font-weight: 500; }
+.tag.sel-blue { background: var(--blue-l); color: var(--blue); border-color: var(--blue); font-weight: 500; }
+.tag.sel-purple { background: var(--purple-l); color: var(--purple); border-color: var(--purple); font-weight: 500; }
+
+/* ── SLIDER ── */
+.slider-row { display: flex; align-items: center; gap: 10px; }
+.slider-row span { font-size: 12px; color: var(--text3); min-width: 14px; text-align: center; }
+.slider-val { font-size: 18px; font-weight: 500; color: var(--text); min-width: 28px; text-align: center; }
+
+input[type=range] {
+  flex: 1; -webkit-appearance: none; appearance: none; height: 4px;
+  border-radius: 4px; background: var(--surface3); outline: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--green); border: 3px solid white;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.18); cursor: pointer;
+}
+
+/* ── BUTTONS ── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 13px 20px; border-radius: var(--rsm); border: 1.5px solid var(--border2);
+  background: transparent; color: var(--text); font-family: inherit; font-size: 15px;
+  font-weight: 500; cursor: pointer; transition: all 0.15s; width: 100%;
+  -webkit-appearance: none;
+}
+.btn:active { transform: scale(0.97); }
+.btn.primary { background: var(--green); color: #fff; border-color: var(--green); }
+.btn.primary:active { background: var(--green-t); }
+.btn.danger { color: var(--red); border-color: var(--red-l); }
+.btn.danger:active { background: var(--red-l); }
+.btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.btn-row { display: flex; flex-direction: column; gap: 9px; margin-top: 18px; }
+
+/* ── METRICS ── */
+.metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.metric { background: var(--surface2); border-radius: var(--r); padding: 14px; text-align: center; }
+.metric .num { font-family: 'DM Serif Display', Georgia, serif; font-size: 32px; color: var(--text); }
+.metric .lbl { font-size: 11px; color: var(--text3); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* ── BANNER ── */
+.banner { display: flex; align-items: center; gap: 10px; padding: 13px 14px; border-radius: var(--rsm); margin-bottom: 14px; font-size: 14px; font-weight: 500; }
+.banner svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.banner.done { background: var(--green-l); color: var(--green-t); }
+.banner.pending { background: var(--amber-l); color: var(--amber); }
+
+/* ── ENTRIES ── */
+.entry { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 14px; margin-bottom: 10px; }
+.entry-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+.entry-date { font-size: 11px; color: var(--text3); }
+.entry-badges { display: flex; gap: 5px; flex-wrap: wrap; }
+.badge { font-size: 11px; padding: 3px 9px; border-radius: 20px; background: var(--surface2); color: var(--text2); }
+.entry-section { margin-bottom: 9px; }
+.entry-section .entry-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text3); margin-bottom: 3px; }
+.entry-section p { font-size: 14px; color: var(--text); line-height: 1.45; }
+.entry-bar { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.entry-bar .bar-track { flex: 1; height: 3px; background: var(--surface3); border-radius: 3px; overflow: hidden; }
+.entry-bar .bar-fill { height: 100%; border-radius: 3px; }
+.entry-bar .bar-lbl { font-size: 11px; color: var(--text3); min-width: 32px; text-align: right; }
+.del-btn { background: none; border: none; cursor: pointer; color: var(--text3); padding: 4px; }
+.del-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── SEGMENT ── */
+.segment { display: flex; background: var(--surface2); border-radius: var(--rsm); padding: 3px; gap: 3px; margin-bottom: 14px; }
+.seg-btn { flex: 1; padding: 9px; border: none; background: none; border-radius: 6px; font-family: inherit; font-size: 13px; font-weight: 500; color: var(--text2); cursor: pointer; transition: all 0.15s; }
+.seg-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.10); }
+
+/* ── SECTION HEADER ── */
+.section-header { font-size: 12px; font-weight: 500; color: var(--text3); text-transform: uppercase; letter-spacing: 0.7px; margin: 18px 0 10px; }
+.section-header:first-child { margin-top: 0; }
+
+/* ── EMPTY ── */
+.empty { text-align: center; padding: 40px 20px; color: var(--text3); }
+.empty svg { width: 40px; height: 40px; stroke: var(--text3); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; margin-bottom: 10px; }
+.empty p { font-size: 14px; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed; bottom: calc(var(--nav-h) + var(--safe-bottom) + 12px); left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--text); color: white; padding: 10px 18px; border-radius: 20px;
+  font-size: 14px; white-space: nowrap; pointer-events: none; opacity: 0;
+  transition: all 0.25s; z-index: 200;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ── TOGGLE ── */
+.toggle-row { display: flex; justify-content: space-between; align-items: center; }
+.toggle-wrap { position: relative; }
+.toggle-wrap input { position: absolute; opacity: 0; width: 0; height: 0; }
+.toggle-track {
+  display: block; width: 48px; height: 28px; background: var(--surface3);
+  border-radius: 14px; cursor: pointer; transition: background 0.2s; position: relative;
+}
+.toggle-wrap input:checked + .toggle-track { background: var(--green); }
+.toggle-track::after {
+  content: ''; position: absolute; width: 22px; height: 22px; background: white;
+  border-radius: 50%; top: 3px; left: 3px; transition: transform 0.2s;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.toggle-wrap input:checked + .toggle-track::after { transform: translateX(20px); }
+
+/* ── INFORME STATUS ── */
+#informe-hint { font-size: 13px; color: var(--text2); line-height: 1.6; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOP BAR -->
+  <div class="topbar" id="topbar">
+    <div class="topbar-title">Mente</div>
+    <div class="topbar-sub" id="topbar-sub">Diario cognitivo</div>
+  </div>
+
+  <!-- SCREENS -->
+
+  <!-- 1. PENSAMIENTOS -->
+  <div class="screen active" id="s-pensamientos">
+    <div class="card">
+      <div class="card-title">Nuevo pensamiento</div>
+
+      <div class="field">
+        <label class="lbl">¿Qué situación o acción lo desencadenó?</label>
+        <textarea id="p-accion" rows="3" placeholder="Ej: Mi jefe me pidió rehacer el informe delante de todos…"></textarea>
+      </div>
+
+      <div class="field">
+        <label class="lbl">¿Qué pensamiento automático vino a tu cabeza?</label>
+        <textarea id="p-pensamiento" rows="3" placeholder="Ej: Soy un incompetente, nunca hago nada bien…"></textarea>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Emoción principal</label>
+        <div class="tags" id="emocion-tags">
+          <div class="tag" data-color="amber" onclick="selTag(this,'emocion')">Ansiedad</div>
+          <div class="tag" data-color="blue" onclick="selTag(this,'emocion')">Tristeza</div>
+          <div class="tag" data-color="purple" onclick="selTag(this,'emocion')">Vergüenza</div>
+          <div class="tag" data-color="red" onclick="selTag(this,'emocion')">Rabia</div>
+          <div class="tag" data-color="amber" onclick="selTag(this,'emocion')">Miedo</div>
+          <div class="tag" data-color="red" onclick="selTag(this,'emocion')">Culpa</div>
+          <div class="tag" data-color="blue" onclick="selTag(this,'emocion')">Frustración</div>
+          <div class="tag" data-color="green" onclick="selTag(this,'emocion')">Otra</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Intensidad emocional</label>
+        <div class="slider-row">
+          <span>1</span>
+          <input type="range" id="p-int" min="1" max="10" value="5" step="1" oninput="document.getElementById('p-int-v').textContent=this.value">
+          <span>10</span>
+          <div class="slider-val" id="p-int-v">5</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Ámbito</label>
+        <div class="tags" id="ambito-tags">
+          <div class="tag" data-color="blue" onclick="selTag(this,'ambito')">Laboral</div>
+          <div class="tag" data-color="purple" onclick="selTag(this,'ambito')">Social</div>
+          <div class="tag" data-color="red" onclick="selTag(this,'ambito')">Relaciones</div>
+          <div class="tag" data-color="green" onclick="selTag(this,'ambito')">Personal</div>
+          <div class="tag" data-color="amber" onclick="selTag(this,'ambito')">Otro</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Distorsión cognitiva (opcional)</label>
+        <select id="p-dist">
+          <option value="">— identifícala si puedes —</option>
+          <option>Pensamiento todo o nada</option>
+          <option>Catastrofización</option>
+          <option>Filtro mental negativo</option>
+          <option>Descalificación de lo positivo</option>
+          <option>Lectura del pensamiento</option>
+          <option>Adivinación del futuro</option>
+          <option>Magnificación / Minimización</option>
+          <option>Etiquetado</option>
+          <option>Personalización</option>
+          <option>No la identifico</option>
+        </select>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn primary" onclick="guardarPensamiento()">
+          <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+          Guardar registro
+        </button>
+        <button class="btn" onclick="limpiarP()">
+          <svg viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/></svg>
+          Limpiar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. RETO DIARIO -->
+  <div class="screen" id="s-retos">
+    <div id="reto-banner" class="banner pending">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span id="reto-banner-txt">Reto de hoy pendiente</span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Reto de hoy</div>
+
+      <div class="field">
+        <label class="lbl">¿Qué acción incómoda realizaste hoy?</label>
+        <textarea id="r-accion" rows="3" placeholder="Ej: Levanté la mano en la reunión para dar mi opinión…"></textarea>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Ámbito del reto</label>
+        <div class="tags" id="rambito-tags">
+          <div class="tag" data-color="blue" onclick="selTag(this,'rambito')">Laboral</div>
+          <div class="tag" data-color="purple" onclick="selTag(this,'rambito')">Social</div>
+          <div class="tag" data-color="red" onclick="selTag(this,'rambito')">Relaciones</div>
+          <div class="tag" data-color="green" onclick="selTag(this,'rambito')">Personal</div>
+          <div class="tag" data-color="amber" onclick="selTag(this,'rambito')">Otro</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">Nivel de incomodidad</label>
+        <div class="slider-row">
+          <span>1</span>
+          <input type="range" id="r-int" min="1" max="10" value="5" step="1" oninput="document.getElementById('r-int-v').textContent=this.value">
+          <span>10</span>
+          <div class="slider-val" id="r-int-v">5</div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="lbl">¿Cómo te sentiste después?</label>
+        <textarea id="r-despues" rows="2" placeholder="Ej: Al principio mal, pero luego sentí alivio…"></textarea>
+      </div>
+
+      <div class="field">
+        <label class="lbl">¿Qué aprendiste?</label>
+        <textarea id="r-aprendizaje" rows="2" placeholder="Ej: Que la incomodidad es temporal y los resultados no fueron tan malos…"></textarea>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn primary" onclick="guardarReto()">
+          <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          Marcar reto completado
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. HISTORIAL -->
+  <div class="screen" id="s-historial">
+    <div class="metrics">
+      <div class="metric"><div class="num" id="st-p">0</div><div class="lbl">Pensamientos</div></div>
+      <div class="metric"><div class="num" id="st-r">0</div><div class="lbl">Retos</div></div>
+      <div class="metric"><div class="num" id="st-d">0</div><div class="lbl">Días activos</div></div>
+      <div class="metric"><div class="num" id="st-i">—</div><div class="lbl">Int. media</div></div>
+    </div>
+
+    <div class="segment">
+      <button class="seg-btn active" id="hst-tab-p" onclick="switchHist('p')">Pensamientos</button>
+      <button class="seg-btn" id="hst-tab-r" onclick="switchHist('r')">Retos</button>
+    </div>
+
+    <div id="hst-p-list"></div>
+    <div id="hst-r-list" style="display:none"></div>
+  </div>
+
+  <!-- 4. INFORME -->
+  <div class="screen" id="s-informe">
+    <div class="card">
+      <div class="card-title">Informe semanal</div>
+      <p id="informe-hint">Genera el informe de la semana actual en PDF para compartirlo con tu terapeuta.</p>
+      <div class="btn-row">
+        <button class="btn primary" onclick="generarPDF()">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          Descargar PDF
+        </button>
+      </div>
+    </div>
+
+    <div class="card" id="informe-preview-card" style="display:none">
+      <div class="card-title">Vista previa</div>
+      <div id="informe-preview" style="font-size:13px;color:var(--text2);line-height:1.7;white-space:pre-wrap;font-family:monospace;"></div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="nav">
+    <button class="nav-btn active" id="nav-pensamientos" onclick="goTo('pensamientos')">
+      <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Mente
+    </button>
+    <button class="nav-btn" id="nav-retos" onclick="goTo('retos')">
+      <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      Reto
+    </button>
+    <button class="nav-btn" id="nav-historial" onclick="goTo('historial')">
+      <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      Historial
+    </button>
+    <button class="nav-btn" id="nav-informe" onclick="goTo('informe')">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Informe
+    </button>
+  </nav>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── DATA ──
+let db = { pensamientos: [], retos: [] };
+let selEmocion = '', selAmbito = '', selRambito = '';
+
+try { const s = localStorage.getItem('mente_v1'); if (s) db = JSON.parse(s); } catch(e) {}
+
+function save() {
+  try { localStorage.setItem('mente_v1', JSON.stringify(db)); } catch(e) {}
+  updateStats();
+}
+
+// ── NAVIGATION ──
+const screens = ['pensamientos','retos','historial','informe'];
+const titles = { pensamientos:'Mente', retos:'Mente', historial:'Mente', informe:'Mente' };
+const subs = { pensamientos:'Nuevo registro', retos:'Reto diario', historial:'Mis registros', informe:'Informe semanal' };
+
+function goTo(name) {
+  screens.forEach(s => {
+    document.getElementById('s-'+s).classList.toggle('active', s === name);
+    document.getElementById('nav-'+s).classList.toggle('active', s === name);
+  });
+  document.getElementById('topbar-sub').textContent = subs[name];
+  if (name === 'historial') renderHist();
+  if (name === 'retos') checkRetoDia();
+  window.scrollTo(0,0);
+}
+
+// ── TAGS ──
+function selTag(el, grupo) {
+  const container = el.closest('.tags');
+  container.querySelectorAll('.tag').forEach(t => {
+    t.className = 'tag';
+  });
+  const color = el.dataset.color;
+  el.classList.add('sel-' + color);
+  if (grupo === 'emocion') selEmocion = el.textContent;
+  if (grupo === 'ambito') selAmbito = el.textContent;
+  if (grupo === 'rambito') selRambito = el.textContent;
+}
+
+// ── TOAST ──
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ── PENSAMIENTOS ──
+function guardarPensamiento() {
+  const accion = document.getElementById('p-accion').value.trim();
+  const pensamiento = document.getElementById('p-pensamiento').value.trim();
+  if (!accion || !pensamiento) { toast('Rellena la situación y el pensamiento'); return; }
+  db.pensamientos.unshift({
+    id: Date.now(), fecha: new Date().toISOString(),
+    accion, pensamiento,
+    distorsion: document.getElementById('p-dist').value,
+    emocion: selEmocion,
+    intensidad: parseInt(document.getElementById('p-int').value),
+    ambito: selAmbito
+  });
+  save(); limpiarP(); toast('✓ Registro guardado');
+}
+
+function limpiarP() {
+  document.getElementById('p-accion').value = '';
+  document.getElementById('p-pensamiento').value = '';
+  document.getElementById('p-dist').value = '';
+  document.getElementById('p-int').value = 5;
+  document.getElementById('p-int-v').textContent = '5';
+  document.querySelectorAll('#emocion-tags .tag, #ambito-tags .tag').forEach(t => t.className = 'tag');
+  selEmocion = ''; selAmbito = '';
+}
+
+// ── RETOS ──
+function checkRetoDia() {
+  const today = new Date().toDateString();
+  const hecho = db.retos.some(r => new Date(r.fecha).toDateString() === today);
+  const banner = document.getElementById('reto-banner');
+  const txt = document.getElementById('reto-banner-txt');
+  if (hecho) {
+    banner.className = 'banner done';
+    banner.querySelector('svg').innerHTML = '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>';
+    txt.textContent = '¡Reto de hoy completado!';
+  } else {
+    banner.className = 'banner pending';
+    banner.querySelector('svg').innerHTML = '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>';
+    txt.textContent = 'Reto de hoy pendiente';
+  }
+}
+
+function guardarReto() {
+  const accion = document.getElementById('r-accion').value.trim();
+  if (!accion) { toast('Describe qué acción realizaste'); return; }
+  db.retos.unshift({
+    id: Date.now(), fecha: new Date().toISOString(),
+    accion, ambito: selRambito,
+    intensidad: parseInt(document.getElementById('r-int').value),
+    despues: document.getElementById('r-despues').value.trim(),
+    aprendizaje: document.getElementById('r-aprendizaje').value.trim()
+  });
+  save();
+  document.getElementById('r-accion').value = '';
+  document.getElementById('r-despues').value = '';
+  document.getElementById('r-aprendizaje').value = '';
+  document.getElementById('r-int').value = 5;
+  document.getElementById('r-int-v').textContent = '5';
+  document.querySelectorAll('#rambito-tags .tag').forEach(t => t.className = 'tag');
+  selRambito = '';
+  checkRetoDia(); toast('✓ Reto completado');
+}
+
+// ── HISTORIAL ──
+function fmt(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'}) + ' · ' + d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+}
+
+function switchHist(tipo) {
+  document.getElementById('hst-p-list').style.display = tipo === 'p' ? 'block' : 'none';
+  document.getElementById('hst-r-list').style.display = tipo === 'r' ? 'block' : 'none';
+  document.getElementById('hst-tab-p').classList.toggle('active', tipo === 'p');
+  document.getElementById('hst-tab-r').classList.toggle('active', tipo === 'r');
+}
+
+function intColor(v) {
+  if (v >= 8) return '#8b2d2d';
+  if (v >= 5) return '#7a4e1a';
+  return '#2a5c3f';
+}
+
+function renderHist() {
+  updateStats();
+  const lp = document.getElementById('hst-p-list');
+  if (!db.pensamientos.length) {
+    lp.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><p>Sin pensamientos registrados</p></div>';
+  } else {
+    lp.innerHTML = db.pensamientos.map(p => `
+      <div class="entry">
+        <div class="entry-top">
+          <div class="entry-badges">
+            ${p.emocion ? '<span class="badge">'+p.emocion+'</span>' : ''}
+            ${p.ambito ? '<span class="badge">'+p.ambito+'</span>' : ''}
+          </div>
+          <button class="del-btn" onclick="del('pensamientos',${p.id})"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+        </div>
+        <div class="entry-date">${fmt(p.fecha)}</div>
+        <div class="entry-section" style="margin-top:8px"><div class="entry-lbl">Situación</div><p>${p.accion}</p></div>
+        <div class="entry-section"><div class="entry-lbl">Pensamiento automático</div><p>${p.pensamiento}</p></div>
+        ${p.distorsion ? '<div class="entry-section"><div class="entry-lbl">Distorsión</div><p>'+p.distorsion+'</p></div>' : ''}
+        <div class="entry-bar">
+          <span style="font-size:11px;color:var(--text3)">Intensidad</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${p.intensidad*10}%;background:${intColor(p.intensidad)}"></div></div>
+          <span class="bar-lbl">${p.intensidad}/10</span>
+        </div>
+      </div>`).join('');
+  }
+
+  const lr = document.getElementById('hst-r-list');
+  if (!db.retos.length) {
+    lr.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><p>Sin retos registrados</p></div>';
+  } else {
+    lr.innerHTML = db.retos.map(r => `
+      <div class="entry">
+        <div class="entry-top">
+          <div class="entry-badges">
+            ${r.ambito ? '<span class="badge">'+r.ambito+'</span>' : ''}
+          </div>
+          <button class="del-btn" onclick="del('retos',${r.id})"><svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>
+        </div>
+        <div class="entry-date">${fmt(r.fecha)}</div>
+        <div class="entry-section" style="margin-top:8px"><div class="entry-lbl">Acción realizada</div><p>${r.accion}</p></div>
+        ${r.despues ? '<div class="entry-section"><div class="entry-lbl">Cómo me sentí después</div><p>'+r.despues+'</p></div>' : ''}
+        ${r.aprendizaje ? '<div class="entry-section"><div class="entry-lbl">Aprendizaje</div><p>'+r.aprendizaje+'</p></div>' : ''}
+        <div class="entry-bar">
+          <span style="font-size:11px;color:var(--text3)">Incomodidad</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${r.intensidad*10}%;background:#4a2d7a"></div></div>
+          <span class="bar-lbl">${r.intensidad}/10</span>
+        </div>
+      </div>`).join('');
+  }
+}
+
+function del(tipo, id) {
+  if (!confirm('¿Eliminar este registro?')) return;
+  db[tipo] = db[tipo].filter(e => e.id !== id);
+  save(); renderHist();
+}
+
+function updateStats() {
+  document.getElementById('st-p').textContent = db.pensamientos.length;
+  document.getElementById('st-r').textContent = db.retos.length;
+  const dias = new Set([
+    ...db.pensamientos.map(p => new Date(p.fecha).toDateString()),
+    ...db.retos.map(r => new Date(r.fecha).toDateString())
+  ]).size;
+  document.getElementById('st-d').textContent = dias;
+  const ints = db.pensamientos.map(p => p.intensidad).filter(Boolean);
+  document.getElementById('st-i').textContent = ints.length ? (ints.reduce((a,b)=>a+b,0)/ints.length).toFixed(1) : '—';
+}
+
+// ── PDF ──
+function getWeekData() {
+  const now = new Date();
+  const start = new Date(now);
+  const day = now.getDay() || 7;
+  start.setDate(now.getDate() - day + 1);
+  start.setHours(0,0,0,0);
+  return {
+    pensamientos: db.pensamientos.filter(p => new Date(p.fecha) >= start),
+    retos: db.retos.filter(r => new Date(r.fecha) >= start)
+  };
+}
+
+function fmtPDF(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'}) + ', ' + d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+}
+
+function generarPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const { pensamientos, retos } = getWeekData();
+  const now = new Date();
+  const semana = now.toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
+
+  const W = 210, margin = 18, usable = W - margin*2;
+  let y = 0;
+
+  function newPage() { doc.addPage(); y = margin; }
+
+  function checkY(needed) { if (y + needed > 275) { newPage(); return true; } return false; }
+
+  function drawHeader() {
+    doc.setFillColor(42, 92, 63);
+    doc.rect(0, 0, W, 36, 'F');
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(22); doc.setFont('helvetica','bold');
+    doc.text('Mente — Informe Semanal', margin, 16);
+    doc.setFontSize(10); doc.setFont('helvetica','normal');
+    doc.text('Terapia de reconstrucción cognitiva · Semana de ' + semana, margin, 26);
+    doc.text('Generado el ' + now.toLocaleString('es-ES'), margin, 32);
+    y = 46;
+  }
+
+  function sectionTitle(title, color) {
+    checkY(18);
+    doc.setFillColor(color[0], color[1], color[2]);
+    doc.rect(margin, y, usable, 9, 'F');
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(11); doc.setFont('helvetica','bold');
+    doc.text(title, margin+4, y+6.2);
+    y += 13;
+    doc.setTextColor(30,26,23);
+  }
+
+  function fieldRow(label, value, indent) {
+    if (!value) return;
+    const x = margin + (indent || 0);
+    const maxW = usable - (indent || 0);
+    doc.setFontSize(8.5); doc.setFont('helvetica','bold');
+    doc.setTextColor(100,100,100);
+    const lines_l = doc.splitTextToSize(label.toUpperCase(), maxW);
+    checkY(lines_l.length * 4.5 + 3);
+    doc.text(lines_l, x, y);
+    y += lines_l.length * 4.5;
+    doc.setFontSize(10); doc.setFont('helvetica','normal');
+    doc.setTextColor(30,26,23);
+    const lines = doc.splitTextToSize(value, maxW);
+    checkY(lines.length * 5 + 6);
+    doc.text(lines, x, y);
+    y += lines.length * 5 + 5;
+  }
+
+  function intBar(label, value, color) {
+    checkY(12);
+    doc.setFontSize(8.5); doc.setFont('helvetica','normal');
+    doc.setTextColor(100,100,100);
+    doc.text(label, margin, y);
+    const barX = margin + 28, barW = usable - 40, barH = 4;
+    doc.setFillColor(230,230,225);
+    doc.roundedRect(barX, y-3.5, barW, barH, 2, 2, 'F');
+    doc.setFillColor(color[0], color[1], color[2]);
+    doc.roundedRect(barX, y-3.5, barW*(value/10), barH, 2, 2, 'F');
+    doc.setTextColor(30,26,23); doc.setFont('helvetica','bold');
+    doc.text(value+'/10', barX+barW+3, y);
+    y += 8;
+  }
+
+  function divider() {
+    doc.setDrawColor(230,227,222); doc.setLineWidth(0.3);
+    doc.line(margin, y, margin+usable, y);
+    y += 6;
+  }
+
+  function summaryBox(items) {
+    const boxH = 24; checkY(boxH+4);
+    doc.setFillColor(246,243,238);
+    doc.roundedRect(margin, y, usable, boxH, 3, 3, 'F');
+    const colW = usable/items.length;
+    items.forEach((item, i) => {
+      const cx = margin + colW*i + colW/2;
+      doc.setFontSize(18); doc.setFont('helvetica','bold');
+      doc.setTextColor(42,92,63);
+      doc.text(String(item.val), cx, y+13, {align:'center'});
+      doc.setFontSize(8); doc.setFont('helvetica','normal');
+      doc.setTextColor(120,120,115);
+      doc.text(item.lbl, cx, y+20, {align:'center'});
+    });
+    y += boxH + 8;
+  }
+
+  // ── BUILD ──
+  drawHeader();
+
+  // Resumen
+  const intMedia = pensamientos.length ? (pensamientos.reduce((a,p)=>a+p.intensidad,0)/pensamientos.length).toFixed(1) : '—';
+  summaryBox([
+    {val: pensamientos.length, lbl:'Pensamientos'},
+    {val: retos.length+'/7', lbl:'Retos completados'},
+    {val: intMedia, lbl:'Intensidad media'}
+  ]);
+
+  // Pensamientos
+  if (pensamientos.length) {
+    sectionTitle('🧠  PENSAMIENTOS AUTOMÁTICOS', [42,92,63]);
+    pensamientos.forEach((p, i) => {
+      checkY(20);
+      doc.setFontSize(10); doc.setFont('helvetica','bold');
+      doc.setTextColor(42,92,63);
+      doc.text('Registro #' + (i+1), margin, y);
+      doc.setFontSize(9); doc.setFont('helvetica','normal');
+      doc.setTextColor(140,140,135);
+      doc.text(fmtPDF(p.fecha), margin+30, y);
+      y += 7;
+      if (p.ambito) { doc.setFontSize(8); doc.setFillColor(230,238,234); doc.roundedRect(margin, y-4, doc.getTextWidth(p.ambito)+8, 5.5, 2, 2, 'F'); doc.setTextColor(42,92,63); doc.text(p.ambito, margin+4, y); y += 5; }
+      y += 2;
+      fieldRow('Situación desencadenante', p.accion);
+      fieldRow('Pensamiento automático', p.pensamiento);
+      if (p.emocion) fieldRow('Emoción', p.emocion);
+      if (p.distorsion) fieldRow('Distorsión cognitiva identificada', p.distorsion);
+      intBar('Intensidad emocional', p.intensidad, p.intensidad>=8?[139,45,45]:p.intensidad>=5?[122,78,26]:[42,92,63]);
+      if (i < pensamientos.length-1) divider();
+    });
+  } else {
+    checkY(16);
+    doc.setFontSize(10); doc.setFont('helvetica','italic'); doc.setTextColor(160,160,155);
+    doc.text('Sin pensamientos registrados esta semana.', margin, y); y += 12;
+  }
+
+  // Retos
+  y += 6;
+  sectionTitle('⚡  RETOS DE EXPOSICIÓN A LA INCOMODIDAD', [74,45,122]);
+  if (retos.length) {
+    retos.forEach((r, i) => {
+      checkY(20);
+      doc.setFontSize(10); doc.setFont('helvetica','bold');
+      doc.setTextColor(74,45,122);
+      doc.text('Reto #' + (i+1), margin, y);
+      doc.setFontSize(9); doc.setFont('helvetica','normal');
+      doc.setTextColor(140,140,135);
+      doc.text(fmtPDF(r.fecha), margin+22, y);
+      y += 7;
+      if (r.ambito) { doc.setFontSize(8); doc.setFillColor(237,230,247); doc.roundedRect(margin, y-4, doc.getTextWidth(r.ambito)+8, 5.5, 2, 2, 'F'); doc.setTextColor(74,45,122); doc.text(r.ambito, margin+4, y); y += 5; }
+      y += 2;
+      fieldRow('Acción realizada', r.accion);
+      if (r.despues) fieldRow('Cómo me sentí después', r.despues);
+      if (r.aprendizaje) fieldRow('Aprendizaje', r.aprendizaje);
+      intBar('Incomodidad', r.intensidad, [74,45,122]);
+      if (i < retos.length-1) divider();
+    });
+  } else {
+    checkY(16);
+    doc.setFontSize(10); doc.setFont('helvetica','italic'); doc.setTextColor(160,160,155);
+    doc.text('Sin retos registrados esta semana.', margin, y); y += 12;
+  }
+
+  // Patrones
+  const dist = {};
+  pensamientos.forEach(p => { if(p.distorsion) dist[p.distorsion] = (dist[p.distorsion]||0)+1; });
+  const distList = Object.entries(dist).sort((a,b)=>b[1]-a[1]);
+  if (distList.length) {
+    y += 6;
+    sectionTitle('📈  PATRONES DETECTADOS', [100,80,40]);
+    distList.forEach(([d, n]) => {
+      checkY(8);
+      doc.setFontSize(10); doc.setFont('helvetica','normal'); doc.setTextColor(30,26,23);
+      doc.text('• ' + d + ': ' + n + ' vez' + (n>1?'es':''), margin+2, y); y += 7;
+    });
+  }
+
+  // Footer en todas las páginas
+  const totalPages = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= totalPages; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8); doc.setFont('helvetica','normal'); doc.setTextColor(180,180,175);
+    doc.text('Mente — Diario Cognitivo · Documento confidencial · Página ' + i + ' de ' + totalPages, W/2, 290, {align:'center'});
+  }
+
+  const filename = 'informe-cognitivo-' + now.toISOString().slice(0,10) + '.pdf';
+  doc.save(filename);
+  toast('✓ PDF descargado');
+}
+
+// ── INIT ──
+checkRetoDia();
+updateStats();
+</script>
+</body>
+</html>
